@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FocusAI – مساعد التركيز الدراسي</title>
+<meta name="claude:search" content="تطبيق ويب عربي لمساعدة الطلبة على التركيز أثناء الدراسة. يبدأ الطالب جلسة بمؤقت، ويسجل التشتت يدويًا أو تلقائيًا، ويحصل على تنبيه تكيفي ومؤشر تركيز وتقارير وتصدير CSV. يشبه تطبيقات بومودورو.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#F6F4EE;--card:#fff;--ink:#1B2A2F;--mut:#5B6B70;--pri:#0F766E;--on:#fff;--warn:#9A3412;--line:#E4E0D5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12191B;--card:#1B2528;--ink:#E8EEEE;--mut:#A3B2B5;--pri:#2DD4BF;--on:#06201D;--warn:#FDBA74;--line:#2B383B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12191B;--card:#1B2528;--ink:#E8EEEE;--mut:#A3B2B5;--pri:#2DD4BF;--on:#06201D;--warn:#FDBA74;--line:#2B383B;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.7 Cairo,Tahoma,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 20px 96px}
+.scr{display:none;flex-direction:column;gap:14px}.scr.on{display:flex}
+h1{margin:0;font-size:28px}h2{margin:0;font-size:15px;font-weight:600;color:var(--mut)}p{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:44px;padding:0 18px;border-radius:22px;border:1.5px solid var(--pri);background:var(--card);color:var(--pri);font:600 15px Cairo,sans-serif;cursor:pointer}
+.chip.sel{background:var(--pri);color:var(--on)}
+.btn{min-height:56px;border-radius:16px;border:0;background:var(--pri);color:var(--on);font:700 18px Cairo,sans-serif;cursor:pointer;width:100%}
+.btn.alt{background:var(--card);color:var(--pri);border:1.5px solid var(--pri)}
+.btn.end{background:var(--warn);color:var(--bg)}
+.card{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.kv{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}
+.ring{align-self:center;width:220px;height:220px;border-radius:50%;border:14px solid var(--pri);display:flex;align-items:center;justify-content:center;font-size:48px;font-weight:700;margin:8px 0;font-variant-numeric:tabular-nums}
+.big{font-size:52px;font-weight:700;color:var(--pri);line-height:1.2;text-align:center}
+.banner{border:2px solid var(--warn);background:var(--card);border-radius:16px;padding:14px;display:none;flex-direction:column;gap:8px}.banner.on{display:flex}
+.bars{display:flex;align-items:flex-end;gap:6px;height:190px}.bars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:13px}.bars i{display:block;width:30px;background:var(--pri);border-radius:6px 6px 0 0}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;max-width:120px;min-height:56px;background:none;border:0;color:var(--mut);font:600 14px Cairo,sans-serif;cursor:pointer}
+nav button.on{color:var(--pri)}
+button:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.mut{color:var(--mut);font-size:14px}
+input,textarea{width:100%;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:400 16px Cairo,sans-serif;padding:8px 12px}
+textarea{min-height:140px;direction:ltr;font-size:13px;display:none}
+</style>
+</head>
+<body>
+<main>
+<section class="scr on" id="home">
+<h1>FocusAI</h1><p>مرحبًا، هل أنت جاهز للتركيز؟</p>
+<h2>رمز الطالب (رقم أو حروف، بدون اسم)</h2><input id="code" maxlength="12" autocomplete="off" aria-label="رمز الطالب">
+<h2>اختر المادة</h2><div class="row" id="subs"></div>
+<h2>مدة الدراسة</h2><div class="row" id="mins"></div>
+<button class="btn" id="go" style="margin-top:8px">ابدأ التركيز</button>
+<div class="card"><h2>آخر جلسة</h2><p id="lastS" class="mut">لا توجد جلسات بعد.</p></div>
+</section>
+
+<section class="scr" id="sess">
+<h2 id="sTitle"></h2>
+<div class="ring" id="clock" role="timer" aria-live="off">00:00</div>
+<div class="banner" id="ban"><b>تنبيه ذكي</b><p id="banTxt"></p><div class="row"><button class="chip sel" id="brk">ابدأ استراحة</button><button class="chip" id="cont">أكمل الدراسة</button></div></div>
+<div class="card"><div class="kv"><span>مؤشر التركيز</span><b id="liveF">100%</b></div><div class="kv"><span>عدد التشتتات</span><b id="liveN">0</b></div></div>
+<button class="btn alt" id="dist">سجّلت تشتتًا</button>
+<button class="btn alt" id="pause">إيقاف مؤقت</button>
+<button class="btn end" id="fin">إنهاء الجلسة</button>
+<p class="mut">يُسجَّل التشتت تلقائيًا أيضًا إذا غادرت هذه الصفحة أثناء الجلسة.</p>
+</section>
+
+<section class="scr" id="alerts"><h1>التنبيهات</h1>
+<div class="card"><h2>توقيت التنبيه القادم</h2><p id="nextAl"></p></div>
+<div id="alList" class="row" style="flex-direction:column"></div></section>
+
+<section class="scr" id="res"><h1>نتيجة الجلسة</h1>
+<div class="card"><h2 style="text-align:center">مؤشر التركيز</h2><div class="big" id="rF">0%</div></div>
+<div class="card" id="rK"></div>
+<button class="btn" id="again">جلسة جديدة</button></section>
+
+<section class="scr" id="rep"><h1>التقارير</h1>
+<h2>تركيزك في آخر 5 جلسات</h2>
+<div class="card"><div class="bars" id="bars"></div><p class="mut" id="noRep"></p></div>
+<div class="card" id="repK"></div>
+<div class="card"><h2>سجل الجلسات</h2><div id="hist"></div></div>
+<button class="btn" id="exp">تصدير البيانات (CSV)</button>
+<textarea id="csvBox" readonly aria-label="بيانات CSV"></textarea><p class="mut" id="expMsg"></p>
+<button class="btn alt" id="reset">مسح كل البيانات</button></section>
+</main>
+<nav aria-label="التنقل"><button data-t="home" class="on">الرئيسية</button><button data-t="alerts">التنبيهات</button><button data-t="res">النتائج</button><button data-t="rep">التقارير</button></nav>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var KEY='focusai_sessions',KA='focusai_alerts';
+var sessions=load(KEY),alertLog=load(KA),sel={s:'رياضيات',m:30},run=null,lastRec=null,resetArm=false;
+function load(k){try{var v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:[]}catch(e){return[]}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function pad(n){return(n<10?'0':'')+n}
+function fmt(s){s=Math.max(0,Math.round(s));return pad(Math.floor(s/60))+':'+pad(s%60)}
+function show(id){document.querySelectorAll('.scr').forEach(function(e){e.classList.toggle('on',e.id===id)});
+ document.querySelectorAll('nav button').forEach(function(b){b.classList.toggle('on',b.dataset.t===id||(id==='sess'&&b.dataset.t==='home'))});
+ if(id==='alerts')drawAlerts();if(id==='rep')drawRep();if(id==='home')drawHome();window.scrollTo(0,0)}
+function chips(box,items,key,fn){var el=$(box);el.innerHTML='';items.forEach(function(v){var b=document.createElement('button');b.className='chip'+(sel[key]===v[0]?' sel':'');b.textContent=v[1];b.onclick=function(){sel[key]=v[0];chips(box,items,key,fn)};el.appendChild(b)})}
+function alertAt(){var a=sessions.filter(function(x){return x.first>0}).slice(-5);if(!a.length)return 13;var m=a.reduce(function(t,x){return t+x.first},0)/a.length;return Math.max(2,Math.round(m-2))}
+function drawHome(){chips('subs',['تربية إسلامية','لغة عربية','رياضيات','فيزياء','كيمياء','أحياء','علوم الأرض','تربية مهنية','ثقافة مالية','حاسوب','لغة إنجليزية'].map(function(x){return[x,x]}),'s');chips('mins',[15,30,45,60].map(function(x){return[x,x+' د']}),'m');
+ var l=sessions[sessions.length-1];$('lastS').textContent=l?l.subject+' · '+l.min+' دقيقة · '+l.n+' تشتتات · تركيز '+l.focus+'%':'لا توجد جلسات بعد.'}
+function elapsed(){var t=(run.paused||Date.now())-run.start-run.pausedMs;return t/1000}
+function curSec(){return run.sec+(run.ds?(Date.now()-run.ds)/1000:0)}
+function startDist(){if(!run||run.ds||run.paused)return;run.ds=Date.now();run.n++;if(!run.first)run.first=Math.max(1,Math.ceil(elapsed()/60));$('dist').textContent='عدت للدراسة'}
+function endDist(){if(!run||!run.ds)return;run.sec+=(Date.now()-run.ds)/1000;run.ds=0;$('dist').textContent='سجّلت تشتتًا'}
+function tick(){if(!run||run.paused)return;var e=elapsed(),rem=run.total-e;$('clock').textContent=fmt(rem);
+ $('liveF').textContent=Math.max(0,Math.round((e-curSec())/Math.max(e,1)*100))+'%';$('liveN').textContent=run.n;
+ if(!run.alerted&&run.at*60<run.total&&e>=run.at*60){run.alerted=true;var t='قد يبدأ تشتتك قريبًا بحسب جلساتك السابقة. هل تأخذ استراحة قصيرة الآن؟';$('banTxt').textContent=t;$('ban').classList.add('on');alertLog.unshift({d:new Date().toLocaleDateString('ar-JO'),t:t});alertLog=alertLog.slice(0,20);save(KA,alertLog)}
+ if(rem<=0)finish()}
+function start(){try{localStorage.setItem('focusai_code',$('code').value.trim().slice(0,12))}catch(e){}run={total:sel.m*60,start:Date.now(),pausedMs:0,paused:0,ds:0,sec:0,n:0,first:0,alerted:false,at:alertAt()};
+ $('sTitle').textContent=sel.s+' · جلسة '+sel.m+' دقيقة';$('ban').classList.remove('on');$('pause').textContent='إيقاف مؤقت';$('dist').textContent='سجّلت تشتتًا';show('sess');tick();run.iv=setInterval(tick,1000)}
+function finish(){if(!run)return;endDist();clearInterval(run.iv);var e=Math.min(elapsed(),run.total),f=Math.round(Math.max(0,(e-run.sec)/Math.max(e,1))*100);
+ lastRec={code:($('code').value||'').trim().slice(0,12),iso:new Date().toISOString(),d:new Date().toLocaleDateString('ar-JO'),subject:sel.s,min:Math.max(1,Math.round(e/60)),n:run.n,focus:f,first:run.first,sec:Math.round(run.sec),long:0};
+ sessions.push(lastRec);save(KEY,sessions);run=null;drawRes();show('res')}
+function drawRes(){var r=lastRec;if(!r){$('rF').textContent='—';$('rK').innerHTML='<p class="mut">لا توجد نتيجة بعد. ابدأ جلسة أولًا.</p>';return}
+ $('rF').textContent=r.focus+'%';$('rK').innerHTML=row('المادة',r.subject)+row('مدة الدراسة',r.min+' دقيقة')+row('مدة التشتت',fmt(r.sec))+row('عدد التشتتات',r.n)}
+function row(a,b){return'<div class="kv"><span>'+a+'</span><b>'+b+'</b></div>'}
+function drawAlerts(){$('nextAl').textContent='سيصلك التنبيه عند الدقيقة '+alertAt()+(sessions.some(function(x){return x.first>0})?' (محسوب من آخر 5 جلسات).':' (قيمة افتراضية حتى تتوفر بيانات).');
+ $('alList').innerHTML=alertLog.length?alertLog.map(function(a){return'<div class="card"><h2>'+a.d+'</h2><p>'+a.t+'</p></div>'}).join(''):'<p class="mut">لم تصلك تنبيهات بعد.</p>'}
+function drawRep(){var l=sessions.slice(-5);$('bars').innerHTML=l.map(function(s,i){return'<div><span>'+s.focus+'%</span><i style="height:'+Math.max(4,s.focus*1.4)+'px"></i><span>ج'+(i+1)+'</span></div>'}).join('');$('noRep').textContent=l.length?'':'ابدأ جلسة لتظهر التقارير.';
+ if(sessions.length){var avgN=(sessions.reduce(function(t,x){return t+x.n},0)/sessions.length).toFixed(1),g=sessions[sessions.length-1].focus-sessions[0].focus;
+  $('repK').innerHTML=row('عدد الجلسات',sessions.length)+row('التغير عن أول جلسة',(g>0?'+':'')+g+'%')+row('متوسط التشتتات',avgN+' لكل جلسة')}else $('repK').innerHTML='';
+ $('hist').innerHTML=sessions.slice(-10).reverse().map(function(s){return row(s.d+' · '+s.subject,s.focus+'%')}).join('')||'<p class="mut">لا توجد جلسات.</p>';
+ $('reset').textContent=resetArm?'اضغط مرة أخرى للتأكيد':'مسح كل البيانات'}
+$('go').onclick=start;$('dist').onclick=function(){run&&(run.ds?endDist():startDist())};
+$('pause').onclick=function(){if(!run)return;if(run.paused){run.pausedMs+=Date.now()-run.paused;run.paused=0;$('pause').textContent='إيقاف مؤقت'}else{endDist();run.paused=Date.now();$('pause').textContent='استئناف'}};
+$('fin').onclick=finish;$('cont').onclick=function(){$('ban').classList.remove('on')};
+$('brk').onclick=function(){$('ban').classList.remove('on');if(run&&!run.paused)$('pause').onclick()};
+$('again').onclick=function(){show('home')};
+$('reset').onclick=function(){if(!resetArm){resetArm=true;drawRep();return}sessions=[];alertLog=[];lastRec=null;save(KEY,[]);save(KA,[]);resetArm=false;drawRep()};
+document.querySelectorAll('nav button').forEach(function(b){b.onclick=function(){if(b.dataset.t==='res')drawRes();show(run&&b.dataset.t==='home'?'sess':b.dataset.t)}});
+document.addEventListener('visibilitychange',function(){if(!run)return;document.hidden?startDist():endDist()});
+try{$('code').value=localStorage.getItem('focusai_code')||''}catch(e){}
+function csv(){var h=['code','date','subject','minutes','distractions','distraction_sec','focus_pct','first_distraction_min'];return '\uFEFF'+[h.join(',')].concat(sessions.map(function(x){return[x.code||'',x.iso||'',x.subject,x.min,x.n,x.sec,x.focus,x.first].map(function(v){return'"'+String(v).replace(/"/g,'""')+'"'}).join(',')})).join('\n')}
+$('exp').onclick=function(){if(!sessions.length){$('expMsg').textContent='لا توجد جلسات لتصديرها.';return}var t=csv(),b=$('csvBox');b.value=t;b.style.display='block';b.select();var ok=false;try{var u=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download='focusai_data.csv';document.body.appendChild(a);a.click();a.remove();ok=true}catch(e){}try{navigator.clipboard.writeText(t)}catch(e){}$('expMsg').textContent='تم نسخ النص أعلاه. الصقه وأرسله إلى الباحثة.'};
+drawHome();drawRes();
+})();
+</script>
+</body>
+</html>
